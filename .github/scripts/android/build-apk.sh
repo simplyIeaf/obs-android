@@ -21,6 +21,9 @@ export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
 export PKG_CONFIG_PATH=
 
 rm -rf "$PACKAGE" "$STAGE"
+if [ -d "$BUILD" ]; then
+	find "$BUILD" -type d -name 'android-build*' -prune -exec rm -rf {} +
+fi
 mkdir -p "$BUILD" "$OUTPUT"
 cp -r "$ROOT/frontend/android" "$PACKAGE"
 
@@ -34,7 +37,8 @@ cmake --preset "$PRESET" \
 	-DCMAKE_PREFIX_PATH="$DEPS" \
 	-DCMAKE_FIND_ROOT_PATH="$DEPS" \
 	-DOBS_ANDROID_PACKAGE_DIR="$PACKAGE" \
-	-DOBS_VERSION_OVERRIDE="$VERSION"
+	-DOBS_VERSION_OVERRIDE="$VERSION" \
+	-DQT_NO_GLOBAL_APK_TARGET_PART_OF_ALL=ON
 
 cmake --build "$BUILD" --parallel "$(nproc)"
 cmake --install "$BUILD" --prefix "$STAGE"
@@ -71,5 +75,12 @@ fi
 "$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
 	--key-pass env:KEYSTORE_PASSWORD --out "$FINAL" "$ALIGNED"
 "$TOOLS/apksigner" verify "$FINAL"
+
+CONTENTS="$(unzip -Z1 "$FINAL")"
+for entry in "lib/$ABI/libobs-studio_$ABI.so" "lib/$ABI/libandroid-capture.so" "lib/$ABI/libobs.so" \
+	"lib/$ABI/libobs-opengl.so" "lib/$ABI/libavcodec.so" assets/obs/libobs/default.effect \
+	assets/obs/obs-studio/locale.ini assets/obs/obs-studio/locale/en-US.ini; do
+	grep -Fqx "$entry" <<<"$CONTENTS" || { echo "APK is missing $entry" >&2; rm -f "$FINAL"; exit 1; }
+done
 
 echo "$FINAL"
