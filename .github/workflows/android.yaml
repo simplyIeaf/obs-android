@@ -1,0 +1,125 @@
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: "6.8.3"
+  NDK_VERSION: "26.1.10909125"
+
+jobs:
+  build:
+    name: ${{ matrix.abi }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            qt-arch: android_arm64_v8a
+            qt-dir: android_arm64_v8a
+          - abi: armeabi-v7a
+            qt-arch: android_armv7
+            qt-dir: android_armv7
+          - abi: x86_64
+            qt-arch: android_x86_64
+            qt-dir: android_x86_64
+          - abi: x86
+            qt-arch: android_x86
+            qt-dir: android_x86
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build nasm pkg-config
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" "platforms;android-34" "build-tools;35.0.0"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Install desktop Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          dir: ${{ runner.temp }}/qt
+
+      - name: Install Android Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: android
+          arch: ${{ matrix.qt-arch }}
+          dir: ${{ runner.temp }}/qt
+
+      - name: Cache dependencies
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: android-deps/${{ matrix.abi }}
+          key: android-deps-${{ matrix.abi }}-${{ env.NDK_VERSION }}-${{ hashFiles('.github/scripts/android/build-deps.sh') }}
+
+      - name: Build dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: bash .github/scripts/android/build-deps.sh ${{ matrix.abi }}
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build libraries and APK
+        env:
+          QT_ANDROID: ${{ runner.temp }}/qt/Qt/${{ env.QT_VERSION }}/${{ matrix.qt-dir }}
+          QT_HOST_PATH: ${{ runner.temp }}/qt/Qt/${{ env.QT_VERSION }}/gcc_64
+        run: bash .github/scripts/android/build-apk.sh ${{ matrix.abi }}
+
+      - name: Collect libraries
+        run: |
+          mkdir -p dist
+          cd "build_android_android-${{ matrix.abi }}/android-package"
+          zip -r "$GITHUB_WORKSPACE/dist/obs-libraries-${{ matrix.abi }}.zip" libs assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obs-apk-${{ matrix.abi }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obs-libraries-${{ matrix.abi }}
+          path: dist/obs-libraries-${{ matrix.abi }}.zip
+          if-no-files-found: error
