@@ -54,7 +54,11 @@ for library in libobs.so libobs-opengl.so libandroid-capture.so libobs-ffmpeg.so
 	test -f "$PACKAGE/libs/$ABI/$library" || { echo "missing $library" >&2; exit 1; }
 done
 
-cmake --build "$BUILD" --target apk
+for attempt in 1 2 3 4 5; do
+	cmake --build "$BUILD" --target apk && break
+	[ "$attempt" -lt 5 ] || exit 1
+	sleep $((attempt * 60))
+done
 
 APK="$(find "$BUILD" -name '*.apk' -printf '%T@ %p\n' | sort -nr | head -n 1 | cut -d' ' -f2-)"
 test -n "$APK" || { echo "no APK was produced" >&2; exit 1; }
