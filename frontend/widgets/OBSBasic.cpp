@@ -1072,7 +1072,9 @@ void OBSBasic::OBSInit()
 		ui->actionAlwaysOnTop->setVisible(false);
 	}
 
-#ifndef _WIN32
+#ifdef __ANDROID__
+	showFullScreen();
+#elif !defined(_WIN32)
 	if (!hideWindowOnStart) {
 		show();
 	}

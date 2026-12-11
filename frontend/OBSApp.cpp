@@ -973,6 +973,7 @@ OBSApp::OBSApp(int &argc, char **argv, profiler_name_store_t *store)
 {
 	installNativeEventFilter(new OBS::NativeEventFilter);
 #ifdef __ANDROID__
+	setAttribute(Qt::AA_DontUseNativeMenuBar);
 	installEventFilter(new TouchSupport(this));
 #endif
 
