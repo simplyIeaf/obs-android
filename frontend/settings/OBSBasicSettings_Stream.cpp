@@ -1557,6 +1557,9 @@ static QString get_simple_fallback(const QString &enc)
 	if (enc == SIMPLE_ENCODER_AMD_HEVC || enc == SIMPLE_ENCODER_AMD_AV1) {
 		return SIMPLE_ENCODER_AMD;
 	}
+	if (enc == SIMPLE_ENCODER_ANDROID_HEVC) {
+		return SIMPLE_ENCODER_ANDROID_H264;
+	}
 	if (enc == SIMPLE_ENCODER_APPLE_HEVC) {
 		return SIMPLE_ENCODER_APPLE_H264;
 	}
@@ -1802,6 +1805,14 @@ void OBSBasicSettings::ResetEncoders(bool streamOnly)
 	}
 #endif
 #endif
+	if (service_supports_encoder(vcodecs, "android_mediacodec_hevc")) {
+		ui->simpleOutStrEncoder->addItem(ENCODER_STR("Hardware.Android.HEVC"),
+						 QString(SIMPLE_ENCODER_ANDROID_HEVC));
+	}
+	if (service_supports_encoder(vcodecs, "android_mediacodec_h264")) {
+		ui->simpleOutStrEncoder->addItem(ENCODER_STR("Hardware.Android.H264"),
+						 QString(SIMPLE_ENCODER_ANDROID_H264));
+	}
 	if (service_supports_encoder(acodecs, "CoreAudio_AAC") || service_supports_encoder(acodecs, "libfdk_aac") ||
 	    service_supports_encoder(acodecs, "ffmpeg_aac")) {
 		ui->simpleOutStrAEncoder->addItem(QTStr("Basic.Settings.Output.Simple.Codec.AAC.Default"), "aac");

@@ -3487,7 +3487,8 @@ void OBSBasicSettings::SaveOutputSettings()
 		presetType = "AMDPreset";
 	} else if (encoder == SIMPLE_ENCODER_AMD_AV1) {
 		presetType = "AMDAV1Preset";
-	} else if (encoder == SIMPLE_ENCODER_APPLE_H264
+	} else if (encoder == SIMPLE_ENCODER_APPLE_H264 || encoder == SIMPLE_ENCODER_ANDROID_H264 ||
+		   encoder == SIMPLE_ENCODER_ANDROID_HEVC
 #ifdef ENABLE_HEVC
 		   || encoder == SIMPLE_ENCODER_APPLE_HEVC
 #endif
@@ -4949,6 +4950,15 @@ void OBSBasicSettings::FillSimpleRecordingValues()
 						 QString(SIMPLE_ENCODER_APPLE_HEVC));
 #endif
 
+	if (EncoderAvailable("android_mediacodec_hevc")) {
+		ui->simpleOutRecEncoder->addItem(ENCODER_STR("Hardware.Android.HEVC"),
+						 QString(SIMPLE_ENCODER_ANDROID_HEVC));
+	}
+	if (EncoderAvailable("android_mediacodec_h264")) {
+		ui->simpleOutRecEncoder->addItem(ENCODER_STR("Hardware.Android.H264"),
+						 QString(SIMPLE_ENCODER_ANDROID_H264));
+	}
+
 	if (EncoderAvailable("CoreAudio_AAC") || EncoderAvailable("libfdk_aac") || EncoderAvailable("ffmpeg_aac")) {
 		ui->simpleOutRecAEncoder->addItem(QTStr("Basic.Settings.Output.Simple.Codec.AAC.Default"), "aac");
 	}
@@ -5043,7 +5053,8 @@ void OBSBasicSettings::SimpleStreamingEncoderChanged()
 
 		defaultPreset = "balanced";
 		preset = curAMDPreset;
-	} else if (encoder == SIMPLE_ENCODER_APPLE_H264
+	} else if (encoder == SIMPLE_ENCODER_APPLE_H264 || encoder == SIMPLE_ENCODER_ANDROID_H264 ||
+		   encoder == SIMPLE_ENCODER_ANDROID_HEVC
 #ifdef ENABLE_HEVC
 		   || encoder == SIMPLE_ENCODER_APPLE_HEVC
 #endif

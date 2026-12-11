@@ -771,6 +771,19 @@ void OBSBasic::InitBasicConfigDefaults2()
 	config_set_default_string(activeConfiguration, "SimpleOutput", "RecEncoder",
 				  useNV ? SIMPLE_ENCODER_NVENC : SIMPLE_ENCODER_X264);
 
+	if (EncoderAvailable("android_mediacodec_h264")) {
+		config_set_default_string(activeConfiguration, "SimpleOutput", "StreamEncoder",
+					  SIMPLE_ENCODER_ANDROID_H264);
+		config_set_default_string(activeConfiguration, "SimpleOutput", "RecEncoder",
+					  SIMPLE_ENCODER_ANDROID_H264);
+		config_set_default_string(activeConfiguration, "AdvOut", "Encoder", "android_mediacodec_h264");
+	}
+	if (EncoderAvailable("android_mediacodec_hevc")) {
+		config_set_default_string(activeConfiguration, "SimpleOutput", "RecEncoder",
+					  SIMPLE_ENCODER_ANDROID_HEVC);
+		config_set_default_string(activeConfiguration, "SimpleOutput", "RecQuality", "Small");
+	}
+
 	const char *aac_default = "ffmpeg_aac";
 	if (EncoderAvailable("CoreAudio_AAC")) {
 		aac_default = "CoreAudio_AAC";

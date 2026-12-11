@@ -120,6 +120,10 @@ const char *get_simple_output_encoder(const char *encoder)
 	} else if (strcmp(encoder, SIMPLE_ENCODER_APPLE_HEVC) == 0) {
 		return "com.apple.videotoolbox.videoencoder.ave.hevc";
 #endif
+	} else if (strcmp(encoder, SIMPLE_ENCODER_ANDROID_H264) == 0) {
+		return "android_mediacodec_h264";
+	} else if (strcmp(encoder, SIMPLE_ENCODER_ANDROID_HEVC) == 0) {
+		return "android_mediacodec_hevc";
 	}
 
 	return "obs_x264";
@@ -524,6 +528,21 @@ void SimpleOutput::UpdateRecordingSettings_apple_hevc(int quality)
 }
 #endif
 
+void SimpleOutput::UpdateRecordingSettings_android(double bitsPerPixel)
+{
+	const struct video_output_info *voi = video_output_get_info(obs_get_video());
+	const double pixels = (double)config_get_uint(main->Config(), "Video", "OutputCX") *
+			      (double)config_get_uint(main->Config(), "Video", "OutputCY");
+	const int bitrate = (int)(pixels * voi->fps_num / voi->fps_den * bitsPerPixel / 1000.0);
+
+	OBSDataAutoRelease settings = obs_data_create();
+	obs_data_set_string(settings, "rate_control", "VBR");
+	obs_data_set_string(settings, "profile", "high");
+	obs_data_set_int(settings, "bitrate", bitrate);
+
+	obs_encoder_update(videoRecording, settings);
+}
+
 void SimpleOutput::UpdateRecordingSettings_amd_cqp(int cqp)
 {
 	OBSDataAutoRelease settings = obs_data_create();
@@ -576,6 +595,10 @@ void SimpleOutput::UpdateRecordingSettings()
 	} else if (videoEncoder == SIMPLE_ENCODER_APPLE_HEVC) {
 		UpdateRecordingSettings_apple_hevc(ultra_hq ? 70 : 50);
 #endif
+	} else if (videoEncoder == SIMPLE_ENCODER_ANDROID_H264) {
+		UpdateRecordingSettings_android(ultra_hq ? 0.25 : 0.15);
+	} else if (videoEncoder == SIMPLE_ENCODER_ANDROID_HEVC) {
+		UpdateRecordingSettings_android(ultra_hq ? 0.18 : 0.11);
 	}
 	UpdateRecordingAudioSettings();
 }

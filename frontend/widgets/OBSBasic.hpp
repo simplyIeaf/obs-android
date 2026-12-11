@@ -86,6 +86,8 @@ enum class ItemPasteType { Invalid, Reference, Duplicate, Both };
 #define SIMPLE_ENCODER_AMD_AV1 "amd_av1"
 #define SIMPLE_ENCODER_APPLE_H264 "apple_h264"
 #define SIMPLE_ENCODER_APPLE_HEVC "apple_hevc"
+#define SIMPLE_ENCODER_ANDROID_H264 "android_h264"
+#define SIMPLE_ENCODER_ANDROID_HEVC "android_hevc"
 
 #define PREVIEW_EDGE_SIZE 10
 

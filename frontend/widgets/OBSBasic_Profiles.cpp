@@ -808,6 +808,8 @@ void OBSBasic::CheckForSimpleModeX264Fallback()
 #endif
 	bool amd_av1_supported = false;
 	bool apple_supported = false;
+	bool android_supported = false;
+	bool android_hevc_supported = false;
 	bool changed = false;
 	size_t idx = 0;
 	const char *id;
@@ -833,6 +835,10 @@ void OBSBasic::CheckForSimpleModeX264Fallback()
 			amd_av1_supported = true;
 		} else if (strcmp(id, "com.apple.videotoolbox.videoencoder.ave.avc") == 0) {
 			apple_supported = true;
+		} else if (strcmp(id, "android_mediacodec_h264") == 0) {
+			android_supported = true;
+		} else if (strcmp(id, "android_mediacodec_hevc") == 0) {
+			android_hevc_supported = true;
 		}
 #ifdef ENABLE_HEVC
 		else if (strcmp(id, "com.apple.videotoolbox.videoencoder.ave.hevc") == 0) {
@@ -890,6 +896,18 @@ void OBSBasic::CheckForSimpleModeX264Fallback()
 			if (!amd_av1_supported) {
 				changed = true;
 				name = SIMPLE_ENCODER_X264;
+				return false;
+			}
+		} else if (strcmp(name, SIMPLE_ENCODER_ANDROID_H264) == 0) {
+			if (!android_supported) {
+				changed = true;
+				name = SIMPLE_ENCODER_X264;
+				return false;
+			}
+		} else if (strcmp(name, SIMPLE_ENCODER_ANDROID_HEVC) == 0) {
+			if (!android_hevc_supported) {
+				changed = true;
+				name = android_supported ? SIMPLE_ENCODER_ANDROID_H264 : SIMPLE_ENCODER_X264;
 				return false;
 			}
 		} else if (strcmp(name, SIMPLE_ENCODER_APPLE_H264) == 0) {

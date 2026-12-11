@@ -5,7 +5,7 @@ add_library(OBS::android-capture ALIAS android-capture)
 
 target_sources(
   android-capture
-  PRIVATE android-audio.c android-camera.c android-capture.c android-capture.h android-jni.c android-screen.c
+  PRIVATE android-audio.c android-camera.c android-capture.c android-capture.h android-encoder.c android-jni.c android-screen.c
 )
 
 target_link_libraries(android-capture PRIVATE OBS::libobs aaudio android camera2ndk log mediandk)

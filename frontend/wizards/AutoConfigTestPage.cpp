@@ -892,6 +892,8 @@ void AutoConfigTestPage::TestStreamEncoderThread()
 			wiz->streamingEncoder = AutoConfig::Encoder::QSV;
 		} else if (wiz->appleAvailable) {
 			wiz->streamingEncoder = AutoConfig::Encoder::Apple;
+		} else if (wiz->androidAvailable) {
+			wiz->streamingEncoder = AutoConfig::Encoder::Android;
 		} else {
 			wiz->streamingEncoder = AutoConfig::Encoder::AMD;
 		}
@@ -939,6 +941,9 @@ void AutoConfigTestPage::TestRecordingEncoderThread()
 			wiz->recordingEncoder = AutoConfig::Encoder::QSV;
 		} else if (wiz->appleAvailable) {
 			wiz->recordingEncoder = AutoConfig::Encoder::Apple;
+		} else if (wiz->androidAvailable) {
+			wiz->recordingEncoder = wiz->androidHevcAvailable ? AutoConfig::Encoder::AndroidHEVC
+									  : AutoConfig::Encoder::Android;
 		} else {
 			wiz->recordingEncoder = AutoConfig::Encoder::AMD;
 		}
@@ -946,7 +951,8 @@ void AutoConfigTestPage::TestRecordingEncoderThread()
 		wiz->recordingEncoder = AutoConfig::Encoder::x264;
 	}
 
-	if (wiz->recordingEncoder != AutoConfig::Encoder::NVENC) {
+	if (wiz->recordingEncoder != AutoConfig::Encoder::NVENC &&
+	    wiz->recordingEncoder != AutoConfig::Encoder::AndroidHEVC) {
 		if (!recordingOnly) {
 			wiz->recordingEncoder = AutoConfig::Encoder::Stream;
 			wiz->recordingQuality = AutoConfig::Quality::Stream;
@@ -962,6 +968,8 @@ void AutoConfigTestPage::TestRecordingEncoderThread()
 #define ENCODER_QSV ENCODER_TEXT("Hardware.QSV.H264")
 #define ENCODER_AMD ENCODER_TEXT("Hardware.AMD.H264")
 #define ENCODER_APPLE ENCODER_TEXT("Hardware.Apple.H264")
+#define ENCODER_ANDROID ENCODER_TEXT("Hardware.Android.H264")
+#define ENCODER_ANDROID_HEVC ENCODER_TEXT("Hardware.Android.HEVC")
 
 #define QUALITY_SAME "Basic.Settings.Output.Simple.RecordingQuality.Stream"
 #define QUALITY_HIGH "Basic.Settings.Output.Simple.RecordingQuality.Small"
@@ -1005,6 +1013,10 @@ void AutoConfigTestPage::FinalizeResults()
 			return QTStr(ENCODER_AMD);
 		case AutoConfig::Encoder::Apple:
 			return QTStr(ENCODER_APPLE);
+		case AutoConfig::Encoder::Android:
+			return QTStr(ENCODER_ANDROID);
+		case AutoConfig::Encoder::AndroidHEVC:
+			return QTStr(ENCODER_ANDROID_HEVC);
 		case AutoConfig::Encoder::Stream:
 			return QTStr(QUALITY_SAME);
 		}

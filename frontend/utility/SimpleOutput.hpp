@@ -30,6 +30,7 @@ struct SimpleOutput : BasicOutputHandler {
 #ifdef ENABLE_HEVC
 	void UpdateRecordingSettings_apple_hevc(int quality);
 #endif
+	void UpdateRecordingSettings_android(double bitsPerPixel);
 	void UpdateRecordingSettings();
 	void UpdateRecordingAudioSettings();
 	virtual void Update() override;

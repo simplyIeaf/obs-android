@@ -32,6 +32,8 @@ class AutoConfig : public QWizard {
 		QSV,
 		AMD,
 		Apple,
+		Android,
+		AndroidHEVC,
 		Stream,
 	};
 
@@ -86,6 +88,8 @@ class AutoConfig : public QWizard {
 	bool qsvAvailable = false;
 	bool vceAvailable = false;
 	bool appleAvailable = false;
+	bool androidAvailable = false;
+	bool androidHevcAvailable = false;
 
 	int startingBitrate = 2500;
 	bool customServer = false;
