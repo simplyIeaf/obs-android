@@ -1,4 +1,4 @@
-package org.obsproject.studio;
+package com.obsproject.studio;
 
 import android.Manifest;
 import android.content.Context;
@@ -39,6 +39,10 @@ public final class ObsCapture {
     private static int height;
 
     private static native Surface nativeCreateSurface(int width, int height);
+
+    static native void nativeBrowserFrame(long id, ByteBuffer buffer, int width, int height);
+
+    private static native void nativePermissionGranted(boolean camera);
 
     private static native void nativeAudio(ByteBuffer buffer, int frames, int sampleRate);
 
@@ -84,6 +88,9 @@ public final class ObsCapture {
     public static void startAudio() {
         handler.post(() -> {
             audioWanted = true;
+            if (!hasPermission(false)) {
+                ObsActivity.askMicrophone();
+            }
             apply();
         });
     }
@@ -118,6 +125,47 @@ public final class ObsCapture {
 
     static void refresh() {
         handler.post(ObsCapture::apply);
+    }
+
+    public static void browserCreate(long id, String url, String css, int width, int height, int fps,
+            boolean shutdown) {
+        BrowserHost.create(id, url, css, width, height, fps, shutdown);
+    }
+
+    public static void browserUpdate(long id, String url, String css, int width, int height, int fps,
+            boolean shutdown) {
+        BrowserHost.update(id, url, css, width, height, fps, shutdown);
+    }
+
+    public static void browserRefresh(long id) {
+        BrowserHost.refresh(id);
+    }
+
+    public static void browserVisible(long id, boolean visible) {
+        BrowserHost.visible(id, visible);
+    }
+
+    public static void browserDestroy(long id) {
+        BrowserHost.destroy(id);
+    }
+
+    public static boolean hasPermission(boolean camera) {
+        return context.checkSelfPermission(camera ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static void askPermission(boolean camera) {
+        if (camera) {
+            ObsActivity.askCamera();
+        } else {
+            ObsActivity.askMicrophone();
+        }
+    }
+
+    static void permissionResult(boolean camera) {
+        if (camera && hasPermission(true)) {
+            nativePermissionGranted(true);
+        }
     }
 
     static void projectionDenied() {
@@ -155,7 +203,7 @@ public final class ObsCapture {
         }
 
         if (projection == null) {
-            if (!requesting && !denied) {
+            if (videoWanted && !requesting && !denied) {
                 requesting = true;
                 Intent intent = new Intent(context, ProjectionActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

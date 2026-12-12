@@ -1,14 +1,17 @@
-package org.obsproject.studio;
+package com.obsproject.studio;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.DisplayMetrics;
@@ -32,6 +35,11 @@ public class ObsActivity extends QtActivity {
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static final float DESKTOP_WIDTH = 1100.0f;
     private static final float DESKTOP_HEIGHT = 620.0f;
+    private static final int REQUEST_STARTUP = 100;
+    private static final int REQUEST_CAMERA = 101;
+    private static final int REQUEST_MICROPHONE = 102;
+    private static ObsActivity instance;
+    private boolean storageRequested;
 
     static void runOnUi(Runnable task) {
         handler.post(task);
@@ -39,6 +47,7 @@ public class ObsActivity extends QtActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        instance = this;
         ObsCapture.init(getApplicationContext());
         prepareEnvironment();
         extractData();
@@ -60,7 +69,7 @@ public class ObsActivity extends QtActivity {
         float scale = Math.min(1.0f, Math.min(width / DESKTOP_WIDTH, height / DESKTOP_HEIGHT));
 
         try {
-            Os.setenv("HOME", getFilesDir().getAbsolutePath(), true);
+            Os.setenv("HOME", dataDirectory().getAbsolutePath(), true);
             if (videos != null) {
                 Os.setenv("OBS_ANDROID_VIDEO_DIR", videos.getAbsolutePath(), true);
             }
@@ -68,6 +77,40 @@ public class ObsActivity extends QtActivity {
         } catch (ErrnoException error) {
             Log.e(TAG, "Failed to set the environment", error);
         }
+    }
+
+    private File dataDirectory() {
+        File shared = new File(Environment.getExternalStorageDirectory(), getPackageName());
+        if (hasAllFilesAccess() && (shared.isDirectory() || shared.mkdirs()) && shared.canWrite()) {
+            return shared;
+        }
+
+        if (!storageRequested && Build.VERSION.SDK_INT >= 30) {
+            storageRequested = true;
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:" + getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Could not open the all files access settings", error);
+            }
+        }
+
+        File external = getExternalFilesDir(null);
+        if (external != null && (external.isDirectory() || external.mkdirs())) {
+            return external;
+        }
+        return getFilesDir();
+    }
+
+    private static boolean hasAllFilesAccess() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return Environment.isExternalStorageManager();
+        }
+        return instance != null
+                && instance.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
     }
 
     private void extractData() {
@@ -125,8 +168,6 @@ public class ObsActivity extends QtActivity {
 
     private void requestRuntimePermissions() {
         List<String> wanted = new ArrayList<>();
-        wanted.add(Manifest.permission.CAMERA);
-        wanted.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33) {
             wanted.add(Manifest.permission.POST_NOTIFICATIONS);
         }
@@ -136,13 +177,50 @@ public class ObsActivity extends QtActivity {
 
         wanted.removeIf(name -> checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED);
         if (!wanted.isEmpty()) {
-            requestPermissions(wanted.toArray(new String[0]), 100);
+            requestPermissions(wanted.toArray(new String[0]), REQUEST_STARTUP);
         }
+    }
+
+    static ObsActivity current() {
+        return instance;
+    }
+
+    static boolean hasPermission(String name) {
+        return instance != null && instance.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static void askPermission(final String name, final int code) {
+        runOnUi(() -> {
+            if (instance == null || instance.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED) {
+                ObsCapture.refresh();
+                return;
+            }
+            instance.requestPermissions(new String[] {name}, code);
+        });
+    }
+
+    static void askCamera() {
+        askPermission(Manifest.permission.CAMERA, REQUEST_CAMERA);
+    }
+
+    static void askMicrophone() {
+        askPermission(Manifest.permission.RECORD_AUDIO, REQUEST_MICROPHONE);
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         ObsCapture.refresh();
+        if (requestCode == REQUEST_CAMERA || requestCode == REQUEST_MICROPHONE) {
+            ObsCapture.permissionResult(requestCode == REQUEST_CAMERA);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (instance == this) {
+            instance = null;
+        }
+        super.onDestroy();
     }
 }

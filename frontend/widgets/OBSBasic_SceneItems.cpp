@@ -93,6 +93,11 @@ void OBSBasic::CreateFirstRunSources()
 	bool hasDesktopAudio = HasAudioDevices(App()->OutputAudioSource());
 	bool hasInputAudio = HasAudioDevices(App()->InputAudioSource());
 
+#ifdef __ANDROID__
+	hasDesktopAudio = false;
+	hasInputAudio = false;
+#endif
+
 #ifdef __APPLE__
 	/* On macOS 13 and above, the SCK based audio capture provides a
 	 * better alternative to the device-based audio capture. */

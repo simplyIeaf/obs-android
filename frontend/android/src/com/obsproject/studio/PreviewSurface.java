@@ -1,4 +1,4 @@
-package org.obsproject.studio;
+package com.obsproject.studio;
 
 import android.graphics.SurfaceTexture;
 import android.util.LongSparseArray;
@@ -12,7 +12,7 @@ public final class PreviewSurface {
 
     private static native void nativeSurfaceAvailable(long id, Surface surface);
 
-    private static native void nativeSurfaceDestroyed(long id, SurfaceTexture texture);
+    private static native void nativeSurfaceDestroyed(long id);
 
     public static void attach(final View parent, final long id) {
         ObsActivity.runOnUi(() -> {
@@ -36,8 +36,8 @@ public final class PreviewSurface {
 
                 @Override
                 public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
-                    nativeSurfaceDestroyed(id, texture);
-                    return false;
+                    nativeSurfaceDestroyed(id);
+                    return true;
                 }
 
                 @Override

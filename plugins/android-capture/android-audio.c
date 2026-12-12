@@ -96,11 +96,20 @@ struct android_input {
 	pthread_t thread;
 	os_event_t *stop;
 	bool thread_active;
+	bool asked;
 };
 
 static bool open_stream(struct android_input *input)
 {
 	AAudioStreamBuilder *builder = NULL;
+
+	if (!android_jni_has_permission(false)) {
+		if (!input->asked) {
+			input->asked = true;
+			android_jni_ask_permission(false);
+		}
+		return false;
+	}
 
 	if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK)
 		return false;

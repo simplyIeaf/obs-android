@@ -3,8 +3,10 @@
 #include <camera/NdkCameraManager.h>
 #include <media/NdkImageReader.h>
 #include <media-io/video-io.h>
+#include <util/darray.h>
 #include <util/dstr.h>
 #include <util/platform.h>
+#include <util/threading.h>
 
 #include <stdio.h>
 
@@ -187,6 +189,27 @@ static bool first_camera_id(ACameraManager *manager, struct dstr *id)
 	return found;
 }
 
+static pthread_mutex_t cameras_mutex = PTHREAD_MUTEX_INITIALIZER;
+static DARRAY(struct android_camera *) cameras;
+
+void android_camera_permission_granted(void)
+{
+	pthread_mutex_lock(&cameras_mutex);
+	for (size_t i = 0; i < cameras.num; i++) {
+		struct android_camera *camera = cameras.array[i];
+		if (camera->device)
+			continue;
+
+		obs_source_t *source = obs_source_get_ref(camera->source);
+		if (!source)
+			continue;
+
+		obs_source_update(source, NULL);
+		obs_source_release(source);
+	}
+	pthread_mutex_unlock(&cameras_mutex);
+}
+
 static void camera_start(struct android_camera *camera, obs_data_t *settings)
 {
 	struct dstr id = {0};
@@ -194,6 +217,11 @@ static void camera_start(struct android_camera *camera, obs_data_t *settings)
 	int height = 0;
 
 	camera_stop(camera);
+
+	if (!android_jni_has_permission(true)) {
+		android_jni_ask_permission(true);
+		goto done;
+	}
 
 	dstr_copy(&id, obs_data_get_string(settings, "camera"));
 	if (dstr_is_empty(&id) && !first_camera_id(camera->manager, &id))
@@ -273,6 +301,9 @@ static void *camera_create(obs_data_t *settings, obs_source_t *source)
 	camera->session_callbacks.onClosed = session_state;
 	camera->session_callbacks.onReady = session_state;
 	camera->session_callbacks.onActive = session_state;
+	pthread_mutex_lock(&cameras_mutex);
+	da_push_back(cameras, &camera);
+	pthread_mutex_unlock(&cameras_mutex);
 	camera_start(camera, settings);
 	return camera;
 }
@@ -280,6 +311,9 @@ static void *camera_create(obs_data_t *settings, obs_source_t *source)
 static void camera_destroy(void *data)
 {
 	struct android_camera *camera = data;
+	pthread_mutex_lock(&cameras_mutex);
+	da_erase_item(cameras, &camera);
+	pthread_mutex_unlock(&cameras_mutex);
 	camera_stop(camera);
 	ACameraManager_delete(camera->manager);
 	bfree(camera->buffer);

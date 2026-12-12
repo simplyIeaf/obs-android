@@ -1,4 +1,4 @@
-package org.obsproject.studio;
+package com.obsproject.studio;
 
 import android.app.Activity;
 import android.content.Intent;

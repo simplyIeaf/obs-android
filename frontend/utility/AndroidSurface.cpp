@@ -11,7 +11,7 @@
 #include <android/native_window_jni.h>
 
 namespace {
-constexpr const char *kClass = "org/obsproject/studio/PreviewSurface";
+constexpr const char *kClass = "com/obsproject/studio/PreviewSurface";
 
 struct Entry {
 	QPointer<OBSQTDisplay> display;
@@ -57,18 +57,14 @@ void surface_available(JNIEnv *env, jclass, jlong id, jobject surface)
 		Qt::QueuedConnection);
 }
 
-void surface_destroyed(JNIEnv *, jclass, jlong id, jobject texture)
+void surface_destroyed(JNIEnv *, jclass, jlong id)
 {
-	QJniObject surfaceTexture(texture);
-
 	QMetaObject::invokeMethod(
 		qApp,
-		[id, surfaceTexture]() {
+		[id]() {
 			auto it = entries.find(id);
 			if (it != entries.end())
 				drop_window(*it);
-
-			surfaceTexture.callMethod<void>("release", "()V");
 		},
 		Qt::QueuedConnection);
 }
@@ -83,8 +79,7 @@ void register_natives()
 	registered = env.registerNativeMethods(
 		kClass, {{const_cast<char *>("nativeSurfaceAvailable"), const_cast<char *>("(JLandroid/view/Surface;)V"),
 			  reinterpret_cast<void *>(surface_available)},
-			 {const_cast<char *>("nativeSurfaceDestroyed"),
-			  const_cast<char *>("(JLandroid/graphics/SurfaceTexture;)V"),
+			 {const_cast<char *>("nativeSurfaceDestroyed"), const_cast<char *>("(J)V"),
 			  reinterpret_cast<void *>(surface_destroyed)}});
 }
 
